@@ -19,10 +19,10 @@ import socket
 import threading
 import platform
 
-# import yaml_handle
-import HiwonderSDK.Board as Board
-import HiwonderSDK.mecanum as mecanum
-
+# # import yaml_handle
+# import HiwonderSDK.Board as Board
+# import HiwonderSDK.mecanum as mecanum
+from rasadapter4 import mecanum
 import turboswarmlib.statistics_tools as st
 import turboswarmlib.project as project
 import turboswarmlib.env_tools as envt

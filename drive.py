@@ -8,19 +8,23 @@ import time
 import argparse
 import numpy as np
 
-from hiwonder_common.camera_binary_program import range_rgb
+# from hiwonder_common.camera_binary_program import range_rgb
 import hiwonder_common.program as program
+from rasadapter4.mecanum import MecanumChassis
 
 
 class ConstantSpeedProgram(program.Program):
+    
     name = "ConstantSpeedTest"
 
     def __init__(self, args, post_init=True, board=None, name=None, disable_logging=True) -> None:
-        super().__init__(args, post_init=False, board=board, name=name, disable_logging=True)
         self.outputs = (args.forward_velocity, args.direction_vector, args.turning_rate)
-
+        self.wheels = MecanumChassis()
         if post_init:
             self.startup_beep()
+
+    def stop(self):
+        self.wheels.reset()
 
     def control(self):
         if (
@@ -30,7 +34,7 @@ class ConstantSpeedProgram(program.Program):
             self.stop()
 
         self.set_rgb('blue')
-        self.move(*self.outputs)
+        self.wheels.set_velocity(*self.outputs)
 
     def main_loop(self):
         self.moves_this_frame = []
