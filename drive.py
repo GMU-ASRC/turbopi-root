@@ -8,8 +8,8 @@ import time
 import argparse
 import numpy as np
 
-from hiwonder_common.camera_binary_program import range_rgb
-import hiwonder_common.program as program
+from turboswarmlib.camera_binary_program import range_rgb
+import turboswarmlib.program as program
 
 
 class ConstantSpeedProgram(program.Program):

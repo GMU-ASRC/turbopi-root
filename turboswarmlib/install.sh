@@ -11,12 +11,12 @@ sudo python -m pip install --upgrade pip
 # echo
 # echo 'Installing Dependencies'
 # echo
-echo 'Installing hiwonder_common...'
+echo 'Installing turboswarmlib...'
 sudo pip install -e .
 
-sudo python -c "import hiwonder_common"
+sudo python -c "import turboswarmlib"
 if [ $? -eq 0 ]; then
-    echo 'hiwonder_common successfully installed!'
+    echo 'turboswarmlib successfully installed!'
 else
-    echo "Something went wrong, hiwonder_common doesn't seem to be installed..."
+    echo "Something went wrong, turboswarmlib doesn't seem to be installed..."
 fi
