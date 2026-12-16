@@ -26,8 +26,7 @@ import Camera  # type: ignore
 from typing import Any
 
 # path = '/home/pi/TurboPi/'
-THRESHOLD_CFG_PATH = '/home/pi/TurboPi/lab_config.yaml'
-SERVO_CFG_PATH = '/home/pi/TurboPi/servo_config.yaml'
+THRESHOLD_CFG_PATH = '~/.config/color_thresholds.yaml'
 
 
 dict_names = Program.dict_names
@@ -52,6 +51,7 @@ range_bgr = RangeBGR()
 
 class CameraBinaryProgram(Program):
     dict_names = dict_names
+    lab_cfg_path = THRESHOLD_CFG_PATH
 
     def __init__(self, args, post_init=True, board=None, name=None, disable_logging=False) -> None:
         super().__init__(args, post_init=False, board=board, name=name, disable_logging=disable_logging)
@@ -74,13 +74,8 @@ class CameraBinaryProgram(Program):
             self.screenshotdir = self.p.root / (name or 'screenshots')
         self.screenshotdir = pl.Path(self.screenshotdir)
 
-        self.lab_cfg_path = getattr(args, 'lab_cfg_path', THRESHOLD_CFG_PATH)
-        self.servo_cfg_path = getattr(args, 'servo_cfg_path', SERVO_CFG_PATH)
-
-        self.lab_data: dict[str, Any]
-        self.servo_data: dict[str, Any]
-        self.load_lab_config(self.lab_cfg_path)
-        self.load_servo_config(self.servo_cfg_path)
+        self.lab_cfg: dict[str, Any]
+        self.load_lab_config()
 
         self.servo1: int
         self.servo2: int
@@ -117,7 +112,7 @@ class CameraBinaryProgram(Program):
             return True
 
     def load_lab_config(self, threshold_cfg_path):
-        self.lab_data = self.get_yaml_data(threshold_cfg_path)
+        self.lab_cfg = self.get_yaml_data(threshold_cfg_path)
 
     def stop(self, exit=True, silent=False):
         if self.record:
@@ -206,7 +201,7 @@ class CameraBinaryProgram(Program):
             'close_kernel': np.ones((3, 3), np.uint8),
         }
         # extract the LAB threshold
-        threshold = (tuple(self.lab_data[self.target_color][key]) for key in ['min', 'max'])
+        threshold = (tuple(self.lab_cfg[self.target_color][key]) for key in ['min', 'max'])
         # breakpoint()
         self.masks.setdefault(self.target_color, {})
         # run contour detection

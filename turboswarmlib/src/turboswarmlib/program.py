@@ -20,7 +20,7 @@ import threading
 import platform
 
 # import yaml_handle
-import HiwonderSDK.Board as Board
+import rasadapter4
 import HiwonderSDK.mecanum as mecanum
 
 import turboswarmlib.statistics_tools as st
@@ -46,7 +46,7 @@ KDN = GPIO.LOW
 KUP = GPIO.HIGH
 BUZZER_PIN = 31
 # path = '/home/pi/TurboPi/'
-SERVO_CFG_PATH = '/home/pi/TurboPi/servo_config.yaml'
+BOARD_CFG_PATH = '~/.config/board_config.yaml'
 
 UDP_PORT = 27272
 MAGIC = b'pi__F00#VML'
@@ -171,6 +171,7 @@ range_rgb = {
 class Program:
     dict_names = {'servo_cfg_path', 'servo_data', 'servo1', 'servo2', 'detection_log', 'dry_run', 'start_time'}
     UDP_LISTENER_CLASS = UDP_Listener
+    board_cfg_path = BOARD_CFG_PATH
 
     def __init__(self, args, post_init=True, board=None, name=None, disable_logging=False) -> None:
         self.args = args
@@ -179,10 +180,8 @@ class Program:
 
         self.chassis = mecanum.MecanumChassis()
 
-        self.servo_cfg_path = getattr(args, 'servo_cfg_path', SERVO_CFG_PATH)
-
         self.servo_data: dict[str, Any]
-        self.load_servo_config(self.servo_cfg_path)
+        self.load_board_config(self.board_cfg_path)
         self.name = self.__class__.__name__ if name is None else name
 
         if disable_logging:
@@ -194,9 +193,6 @@ class Program:
             self.detection_log.firstcall = self.log_detection_header
 
         self.board = Board if board is None else board
-
-        self.servo1: int
-        self.servo2: int
 
         self.dry_run = args.dry_run
         self.fps = 0.0
@@ -275,14 +271,13 @@ class Program:
         return yaml.load(file_data, Loader=yaml.FullLoader)
 
     def init_move(self):
-        servo_data = self.get_yaml_data(SERVO_CFG_PATH)
-        self.servo1 = int(servo_data['servo1'])
-        self.servo2 = int(servo_data['servo2'])
-        Board.setPWMServoPulse(1, self.servo1, 1000)
-        Board.setPWMServoPulse(2, self.servo2, 1000)
+        for _name, cfg in self.board_cfg['servos'].items():
+            rasadapter4.servos[cfg['index']].set_pulse(cfg['center_pulse'], 1000)
 
-    def load_servo_config(self, servo_cfg_path):
-        self.servo_data = self.get_yaml_data(servo_cfg_path)
+    def load_board_config(self, cfg_path=None):
+        if cfg_path is None:
+            cfg_path = self.board_cfg_path
+        self.board_cfg = self.get_yaml_data(cfg_path)
 
     def kill_motors(self):
         self.chassis.set_velocity(0, 0, 0)
