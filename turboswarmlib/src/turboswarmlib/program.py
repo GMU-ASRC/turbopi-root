@@ -21,6 +21,7 @@ import platform
 
 import rasadapter4
 from rasadapter4 import mecanum
+from turbocore.buzzer import buzzfor
 import turboswarmlib.statistics_tools as st
 import turboswarmlib.project as project
 import turboswarmlib.env_tools as envt
@@ -250,7 +251,7 @@ class Program:
         return d
 
     def startup_beep(self):
-        self.buzzfor(0.05)
+        buzzfor(0.05)
 
     def btn1(self, channel, event):
         if event == KUP:
@@ -302,17 +303,6 @@ class Program:
                 buttonman.TaskManager.unregister()
             self.udp_listener.spin_until_dead()
             raise SystemExit  # exit the python script immediately by raising SystemExit
-
-    @staticmethod
-    def buzzer(value):
-        GPIO.output(BUZZER_PIN, bool(value))
-
-    @classmethod
-    def buzzfor(cls, dton, dtoff=0.0):
-        cls.buzzer(1)
-        time.sleep(dton)
-        cls.buzzer(0)
-        time.sleep(dtoff)
 
     def set_rgb(self, color: Union[str, tuple, list]):
         # Set the RGB light color of the expansion board to match the color you want to track
