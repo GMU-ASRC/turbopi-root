@@ -18,13 +18,14 @@ class ConstantSpeedProgram(program.Program):
     name = "ConstantSpeedTest"
 
     def __init__(self, args, post_init=True, board=None, name=None, disable_logging=True) -> None:
+        super().__init__(args, post_init=False, board=board, name=name, disable_logging=True)
         self.outputs = (args.forward_velocity, args.direction_vector, args.turning_rate)
-        self.wheels = MecanumChassis()
+        
         if post_init:
             self.startup_beep()
 
     def stop(self):
-        self.wheels.reset()
+        self.chassis.reset()
 
     def control(self):
         if (
@@ -34,7 +35,7 @@ class ConstantSpeedProgram(program.Program):
             self.stop()
 
         self.set_rgb('blue')
-        self.wheels.set_velocity(*self.outputs)
+        self.chassis.set_velocity(*self.outputs)
 
     def main_loop(self):
         self.moves_this_frame = []

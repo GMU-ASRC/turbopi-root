@@ -45,7 +45,7 @@ KDN = GPIO.LOW
 KUP = GPIO.HIGH
 BUZZER_PIN = 31
 # path = '/home/pi/TurboPi/'
-BOARD_CFG_PATH = '~/.config/board_config.yaml'
+BOARD_CFG_PATH = '/home/pi/.config/board_config.yaml'
 
 UDP_PORT = 27272
 MAGIC = b'pi__F00#VML'
@@ -190,8 +190,6 @@ class Program:
             self.p.make_root_interactive()
             self.detection_log = project.Logger(self.p.root / f"io.tsv")
             self.detection_log.firstcall = self.log_detection_header
-
-        self.board = Board if board is None else board
 
         self.dry_run = args.dry_run
         self.fps = 0.0
