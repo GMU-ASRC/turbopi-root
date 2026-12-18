@@ -39,11 +39,13 @@ except ImportError:
                   ImportWarning, stacklevel=2)
 
 
-KEY1_PIN = 33  # board numbering
-KEY2_PIN = 16
+# BCM NUMBERING
+#: BCM numbering for GPIO pin 13, board pin 33.
+KEY1_PIN = 13
+#: BCM numbering for GPIO pin 23, board pin 16.
+KEY2_PIN = 23
 KDN = GPIO.LOW
 KUP = GPIO.HIGH
-BUZZER_PIN = 31
 # path = '/home/pi/TurboPi/'
 BOARD_CFG_PATH = '/home/pi/.config/board_config.yaml'
 
