@@ -22,9 +22,11 @@ import platform
 import rasadapter4
 from rasadapter4 import mecanum
 from turbocore.buzzer import buzzfor
+from turbocore import wsrgb
 import turboswarmlib.statistics_tools as st
 import turboswarmlib.project as project
 import turboswarmlib.env_tools as envt
+
 
 # typing
 from typing import Any, Union
@@ -178,7 +180,7 @@ class Program:
         self.args = args
         self._run = not args.start_paused
         self._stop_soon = False
-
+        
         self.chassis = mecanum.MecanumChassis()
 
         self.servo_data: dict[str, Any]
@@ -203,6 +205,7 @@ class Program:
         self.history = []  # movement history
 
         GPIO.setup(KEY1_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+        self.pin = wsrgb.setup_default_pixels() 
 
         self.udp_listener = self.UDP_LISTENER_CLASS(self)
         self.udp_listener.start()
@@ -313,9 +316,7 @@ class Program:
             r, g, b = range_rgb[color]
         else:
             r, g, b = color
-        self.board.RGB.setPixelColor(0, self.board.PixelColor(r, g, b))
-        self.board.RGB.setPixelColor(1, self.board.PixelColor(r, g, b))
-        self.board.RGB.show()
+        wsrgb.set_pixels(self.pin, [(r, g, b)] * 2)
 
     def move(self, v, a, w):
         # linear power [0, 100], direction angle [0, 360] (90 is forwards), yaw angular speed [-2,2]

@@ -24,9 +24,6 @@ class ConstantSpeedProgram(program.Program):
         if post_init:
             self.startup_beep()
 
-    def stop(self):
-        self.chassis.reset()
-
     def control(self):
         if (
             self.first_frame_time is not None and self.args.time is not None
