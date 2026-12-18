@@ -20,7 +20,7 @@ except ImportError:
     try:
         import project
     except ImportError:
-        print("hiwonder_common not found. Certain features will not work.")
+        print("turboswarmlib not found. Certain features will not work.")
         project = None
 
 
