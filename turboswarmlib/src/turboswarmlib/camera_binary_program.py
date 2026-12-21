@@ -20,17 +20,17 @@ from turboswarmlib.program import Program, main, range_rgb, UDP_Listener
 import turboswarmlib.program  # modifies PATH
 
 # import after path modification
-import Camera  # type: ignore
+# import Camera  # type: ignore
 
 # typing
 from typing import Any
 
 # path = '/home/pi/TurboPi/'
-THRESHOLD_CFG_PATH = '~/.config/color_thresholds.yaml'
+THRESHOLD_CFG_PATH = '/home/pi/.config/color_thresholds.yaml'
 
 
 dict_names = Program.dict_names
-dict_names |= {'preview_size', 'target_color', 'lab_cfg_path', 'servo_cfg_path', 'lab_data', 'servo_data', 'detection_log', 'boolean_detection_averager', 'record'}  # noqa: E501
+dict_names |= {'preview_size', 'target_color', 'lab_cfg_path', 'board_cfg_path', 'lab_data', 'servo_data', 'detection_log', 'boolean_detection_averager', 'record'}  # noqa: E501
 
 UDP_Listener.dispatch_table['screenshot'] = 'screenshot'
 UDP_Listener.dispatch_table['maskshot'] = 'maskshot'
@@ -59,7 +59,7 @@ class CameraBinaryProgram(Program):
 
         self.target_color = ('green')
 
-        self.camera: Camera.Camera | None = None
+        self.camera: cv2.VideoCapture | None = None        
         self.record = args.record
         if self.record and self.record.startswith('__project__'):
             name = pl.Path(self.record.removeprefix('__project__'))
@@ -74,11 +74,15 @@ class CameraBinaryProgram(Program):
             self.screenshotdir = self.p.root / (name or 'screenshots')
         self.screenshotdir = pl.Path(self.screenshotdir)
 
-        self.lab_cfg: dict[str, Any]
-        self.load_lab_config()
+        self.lab_cfg: dict[str, Any] = {}
+        self.load_lab_config(THRESHOLD_CFG_PATH)
 
-        self.servo1: int
-        self.servo2: int
+        # NOTE(mabay): Initializing these with random values just so that
+        # the project saving process can work without any issues.
+        self.lab_data = {}
+        self.servo1: int = 0
+        self.servo2: int = 1
+        
         self.detected = False
         self.boolean_detection_averager = st.Average(10)
         self.moves_this_frame = []
@@ -118,7 +122,7 @@ class CameraBinaryProgram(Program):
         if self.record:
             self.writer.release()
         if self.camera:
-            self.camera.camera_close()
+            self.camera.release()
         self.set_rgb('None')
         cv2.destroyAllWindows()
         super().stop(False, True)
@@ -180,8 +184,8 @@ class CameraBinaryProgram(Program):
     def main_loop(self):
         self.moves_this_frame = []
         avg_fps = self.fps_averager(self.fps)  # feed the averager
-        raw_img = self.camera.frame  # This camera outputs BGR color
-        if raw_img is None:
+        ok, raw_img = self.camera.read()  # This camera outputs BGR color
+        if not ok or raw_img is None:
             time.sleep(0.01)
             return
 
@@ -239,8 +243,10 @@ class CameraBinaryProgram(Program):
             time.sleep(1E-3)
 
     def main(self):
-        self.camera = Camera.Camera()
-        self.camera.camera_open(correction=True)  # Enable distortion correction, not enabled by default
+        # TODO(mabay): This camera index is hard-coded but should not be, in the future.
+        self.camera = cv2.VideoCapture(200)
+        # NOTE(mabay): I have commented this out because I don't really know what it is for.
+        # self.camera.camera_open(correction=True)  # Enable distortion correction, not enabled by default
         if self.record:
             self.p.ensure_file_parents(self.record)
             self.writer = cv2.VideoWriter(str(self.record), cv2.VideoWriter_fourcc(*'mp4v'),
@@ -282,7 +288,7 @@ class CameraBinaryProgram(Program):
     def draw_fitted_rect(img, contour, color):
         # draw rotated fitted rectangle around contour
         rect = cv2.minAreaRect(contour)
-        box = np.int0(cv2.boxPoints(rect))  # type: ignore
+        box = np.int_(cv2.boxPoints(rect))  # type: ignore
         cv2.drawContours(img, [box], -1, color, 2)
 
     @staticmethod
