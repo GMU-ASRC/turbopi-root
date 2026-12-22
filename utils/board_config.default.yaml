@@ -1,7 +1,7 @@
 servos:
     horizontal:
-        center_pulse: null
+        center_pulse: 1500
         index: 0
     vertical:
-        center_pulse: null
+        center_pulse: 1500
         index: 1

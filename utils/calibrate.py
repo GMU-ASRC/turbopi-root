@@ -224,8 +224,6 @@ class MaskConfig(Widget):
         return [mins, maxs]
 
     def compose(self):
-        # TODO(mabay): Implement an Input validator that ensures $min < max$
-
         def make_input(index) -> ScrollableInput:
             return ScrollableInput(value=self.values[index], classes="in_range",
                 range_min=0, range_max=255, int_cast=True,
@@ -281,10 +279,7 @@ class CameraMask(Widget):
         self.update_cam = update_cam
         self.orig_img = Image(id="orig-frame")
         self.masked_img = Image(id="masked-frame")
-        self.lab_data = {
-            "red":   make_range((0, 255), (0, 127), (0, 255)),
-            "green": make_range((0, 255), (0, 255), (125, 255)),
-        }
+        self.lab_data = {}
         self.servos: list[ServoInfo] = [
             ServoInfo("horizontal", 0),
             ServoInfo("vertical", 1),
@@ -343,13 +338,18 @@ class CameraMask(Widget):
 
     def import_configs(self):
         board_config, threshold_config = {}, {}
-        if os.path.exists(BOARD_CFG_PATH):
-            with open(BOARD_CFG_PATH, "r") as f:
-                board_config = yaml.load(f, Loader=yaml.Loader)
 
-        if os.path.exists(THRESHOLD_CFG_PATH):
-            with open(THRESHOLD_CFG_PATH, "r") as f:
-                threshold_config = yaml.load(f, Loader=yaml.Loader)
+        import pathlib as pl
+        default_board_cfg = pl.Path(__file__).parent.resolve() / "board_config.default.yaml"
+        default_threshold_cfg = pl.Path(__file__).parent.resolve() / "color_thresholds.default.yaml"
+
+        board_cfg_path = BOARD_CFG_PATH if os.path.exists(BOARD_CFG_PATH) else default_board_cfg
+        threshold_cfg_path = THRESHOLD_CFG_PATH if os.path.exists(THRESHOLD_CFG_PATH) else default_threshold_cfg
+        with open(board_cfg_path, "r") as f:
+            board_config = yaml.load(f, Loader=yaml.Loader)
+
+        with open(threshold_cfg_path, "r") as f:
+            threshold_config = yaml.load(f, Loader=yaml.Loader)
 
         # NOTE(mabay): Check if config is empty in case of an empty file
         if len(board_config) > 0:
@@ -358,13 +358,15 @@ class CameraMask(Widget):
                 for name, s in board_config["servos"].items()
             ]
         else:
-            # NOTE(mabay): If nothing useful exists, then save default values
-            self.export_servo_config(first=True)
+            # NOTE(mabay): If nothing useful exists, throw an error
+            msg = f"{board_cfg_path} does not exist."
+            raise FileNotFoundError(msg)
 
         if len(threshold_config) > 0:
             self.lab_data = threshold_config
         else:
-            self.export_color_config(first=True)
+            msg = f"{board_cfg_path} does not exist."
+            raise FileNotFoundError(msg)
 
     def export_servo_config(self, first=False):
         with open(BOARD_CFG_PATH, "w") as f:
