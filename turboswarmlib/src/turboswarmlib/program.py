@@ -171,7 +171,7 @@ range_rgb = {
 
 
 class Program:
-    dict_names = {'board_cfg_path', 'servo_data', 'servo1', 'servo2', 'detection_log', 'dry_run', 'start_time'}
+    dict_names = {'board_cfg_path', 'board_cfg', 'detection_log', 'dry_run', 'start_time'}
     UDP_LISTENER_CLASS = UDP_Listener
     board_cfg_path = BOARD_CFG_PATH
 
