@@ -12,9 +12,6 @@ import pathlib as pl
 import socket
 import time
 
-# typing
-from typing import Any
-
 import cv2
 import numpy as np
 
@@ -22,8 +19,13 @@ import turboswarmlib.program  # modifies PATH
 import turboswarmlib.statistics_tools as st
 from turboswarmlib.program import Program, UDP_Listener, main, range_rgb
 
+# typing
+from typing import Any
+
 THRESHOLD_CFG_PATH = "/home/pi/.config/color_thresholds.yaml"
 
+dict_names = Program.dict_names
+dict_names |= {'preview_size', 'target_color', 'lab_cfg_path', 'lab_cfg', 'detection_log', 'boolean_detection_averager', 'record'}  # noqa: E501
 
 dict_names = Program.dict_names
 dict_names |= {
@@ -90,12 +92,6 @@ class CameraBinaryProgram(Program):
 
         self.lab_cfg: dict[str, Any] = {}
         self.load_lab_config(THRESHOLD_CFG_PATH)
-
-        # NOTE(mabay): Initializing these with random values just so that
-        # the project saving process can work without any issues.
-        self.lab_data = {}
-        self.servo1: int = 0
-        self.servo2: int = 1
 
         self.detected = False
         self.boolean_detection_averager = st.Average(10)
