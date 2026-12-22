@@ -49,7 +49,7 @@ class ScrollableInput(Input):
         placeholder="num", type="number", id=None, int_cast=False,
         on_change_callback: Callable[[float], None] | None = None, **kwargs):
         super().__init__(
-            value= f"{value:.2f}" if not int_cast else f"{int(value)}",
+            value=f"{value:.2f}" if not int_cast else f"{int(value)}",
             placeholder=placeholder,
             type=type,
             id=id,
@@ -87,7 +87,7 @@ class CameraFocus(Widget):
     ADJ_MOUSE_DELTA = 0.01
 
     PREVIEW_HEIGHT = 200
-    PREVIEW_ASPECT_RATIO = 4/3
+    PREVIEW_ASPECT_RATIO = 4 / 3
 
     def __init__(self, update_cam: Callable[[int], None], **kwargs):
         super().__init__(**kwargs)
@@ -111,7 +111,8 @@ class CameraFocus(Widget):
         if self.cam_index == 0:
             self.cam_index = cam_indices[0]
         elif self.cam_index not in cam_indices:
-            raise ValueError(f"Unknown camera index selected: {self.cam_index}")
+            msg = f"Unknown camera index selected: {self.cam_index}"
+            raise ValueError(msg)
 
         self.update_cam(self.cam_index)
 
@@ -137,7 +138,7 @@ class CameraFocus(Widget):
         # Downscale original frame
         fh, fw = frame.shape[:2]
         small_frame = cv2.resize(frame,
-            (int(self.PREVIEW_ASPECT_RATIO*self.PREVIEW_HEIGHT), self.PREVIEW_HEIGHT),
+            (int(self.PREVIEW_ASPECT_RATIO * self.PREVIEW_HEIGHT), self.PREVIEW_HEIGHT),
             interpolation=cv2.INTER_NEAREST)
 
         # Grayscale
@@ -160,7 +161,7 @@ class CameraFocus(Widget):
         small_frame[mask, 2] = hb
 
         # Upscale frame back to the original size
-        resized_out = cv2.resize(small_frame, (int(self.PREVIEW_ASPECT_RATIO*fh), fh),
+        resized_out = cv2.resize(small_frame, (int(self.PREVIEW_ASPECT_RATIO * fh), fh),
             interpolation=cv2.INTER_NEAREST)
         self.frame_img.image = PILImage.fromarray(
             cv2.cvtColor(resized_out, cv2.COLOR_BGR2RGB))
@@ -176,9 +177,12 @@ class CameraFocus(Widget):
     def input_changed(self, event: Input.Changed) -> None:
         input_val = float(event.input.value)
         match event.input.id:
-            case self.ADJUSTER_ID: self.threshold = input_val
-            case self.SERVO1_ID  : self.servo1 = input_val
-            case self.SERVO2_ID  : self.servo2 = input_val
+            case self.ADJUSTER_ID:
+                self.threshold = input_val
+            case self.SERVO1_ID:
+                self.servo1 = input_val
+            case self.SERVO2_ID:
+                self.servo2 = input_val
 
     def watch_threshold(self, new_threshold) -> None:
         if not self.is_mounted:
@@ -189,14 +193,17 @@ class CameraFocus(Widget):
 
 Pair = tuple[int, int]
 Triple = tuple[int, int, int]
-def make_range(l: Pair, a: Pair, b: Pair) -> dict[str, Triple]:
+
+
+def make_range(L: Pair, A: Pair, B: Pair) -> dict[str, Triple]:
     return {
-        "min": [l[0], a[0], b[0]],
-        "max": [l[1], a[1], b[1]],
+        "min": [L[0], A[0], B[0]],
+        "max": [L[1], A[1], B[1]],
     }
 
+
 class MaskConfig(Widget):
-    values: reactive[list[int]] = reactive([0]*6)
+    values: reactive[list[int]] = reactive([0] * 6)
 
     def __init__(self, initial_values: list[Pair], **kwargs) -> None:
         super().__init__(**kwargs)
@@ -246,6 +253,7 @@ class MaskConfig(Widget):
             ),
         )
 
+
 class ServoInfo:
     def __init__(self, name: str, index: int, center_pulse: int = 1500) -> None:
         self.name = name
@@ -266,7 +274,7 @@ class ServoInfo:
 
 class CameraMask(Widget):
     PREVIEW_HEIGHT = 150
-    PREVIEW_ASPECT_RATIO = 4/3
+    PREVIEW_ASPECT_RATIO = 4 / 3
 
     def __init__(self, update_cam: Callable[[int], None], **kwargs):
         super().__init__(**kwargs)
@@ -274,8 +282,8 @@ class CameraMask(Widget):
         self.orig_img = Image(id="orig-frame")
         self.masked_img = Image(id="masked-frame")
         self.lab_data = {
-            "red":   make_range((0, 255), (  0, 127), (  0, 255)),
-            "green": make_range((0, 255), (  0, 255), (125, 255)),
+            "red":   make_range((0, 255), (0, 127), (0, 255)),
+            "green": make_range((0, 255), (0, 255), (125, 255)),
         }
         self.servos: list[ServoInfo] = [
             ServoInfo("horizontal", 0),
@@ -358,7 +366,6 @@ class CameraMask(Widget):
         else:
             self.export_color_config(first=True)
 
-
     def export_servo_config(self, first=False):
         with open(BOARD_CFG_PATH, "w") as f:
             yaml.dump({
@@ -389,10 +396,10 @@ class CameraMask(Widget):
         # Update lab_data
         target_color = self.mask_options[self.mask_select.value][0]
         min_thres, max_thres = self.mask_config.values_in_minmax_triples()
-        self.lab_data[target_color] = { "min": min_thres, "max": max_thres }
+        self.lab_data[target_color] = {"min": min_thres, "max": max_thres}
 
         fh, _ = frame.shape[:2]
-        preview_size = (int(self.PREVIEW_ASPECT_RATIO*fh), fh)
+        preview_size = (int(self.PREVIEW_ASPECT_RATIO * fh), fh)
         resized_frame = cv2.resize(frame, preview_size, interpolation=cv2.INTER_NEAREST)
         resized_clean = resized_frame.copy()
         resized_clean = cv2.GaussianBlur(resized_clean, (3, 3), 3)
@@ -424,7 +431,7 @@ class Calibration(App):
 
     def on_mount(self):
         # self.tc.active = "mask-tab"
-        self.set_interval(1/TARGET_FPS, self.tick)
+        self.set_interval(1 / TARGET_FPS, self.tick)
 
     def on_unmount(self):
         if self.cam:
@@ -438,8 +445,10 @@ class Calibration(App):
         # TODO(mabay): Find a better way to ensure that only one of these updates
         # function is triggered.
         match self.tc.active:
-            case "mask-tab" : self.camera_mask.frame_update(frame)
-            case "focus-tab": self.camera_focus.frame_update(frame)
+            case "mask-tab":
+                self.camera_mask.frame_update(frame)
+            case "focus-tab":
+                self.camera_focus.frame_update(frame)
 
     def update_camera(self, cam_index: int) -> None:
         self.cam.release()

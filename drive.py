@@ -8,19 +8,18 @@ import time
 import argparse
 import numpy as np
 
-# from turboswarmlib.camera_binary_program import range_rgb
 import turboswarmlib.program as program
 from rasadapter4.mecanum import MecanumChassis
 
 
 class ConstantSpeedProgram(program.Program):
-    
+
     name = "ConstantSpeedTest"
 
     def __init__(self, args, post_init=True, board=None, name=None, disable_logging=True) -> None:
         super().__init__(args, post_init=False, board=board, name=name, disable_logging=True)
         self.outputs = (args.forward_velocity, args.direction_vector, args.turning_rate)
-        
+
         if post_init:
             self.startup_beep()
 
@@ -32,7 +31,7 @@ class ConstantSpeedProgram(program.Program):
             self.stop()
 
         self.set_rgb('blue')
-        self.chassis.set_velocity(*self.outputs)
+        self.move(*self.outputs)
 
     def main_loop(self):
         self.moves_this_frame = []

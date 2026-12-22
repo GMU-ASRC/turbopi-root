@@ -48,7 +48,6 @@ KEY1_PIN = 13
 KEY2_PIN = 23
 KDN = GPIO.LOW
 KUP = GPIO.HIGH
-# path = '/home/pi/TurboPi/'
 BOARD_CFG_PATH = '/home/pi/.config/board_config.yaml'
 
 UDP_PORT = 27272
@@ -180,7 +179,7 @@ class Program:
         self.args = args
         self._run = not args.start_paused
         self._stop_soon = False
-        
+
         self.chassis = mecanum.MecanumChassis()
 
         # NOTE(mabay): Initializing these with random values just so that
@@ -207,7 +206,7 @@ class Program:
         self.history = []  # movement history
 
         GPIO.setup(KEY1_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-        self.pin = wsrgb.setup_default_pixels() 
+        self.pin = wsrgb.setup_default_pixels()
 
         self.udp_listener = self.UDP_LISTENER_CLASS(self)
         self.udp_listener.start()
