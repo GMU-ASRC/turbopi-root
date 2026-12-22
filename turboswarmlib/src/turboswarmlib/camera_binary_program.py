@@ -25,16 +25,11 @@ from typing import Any
 THRESHOLD_CFG_PATH = "/home/pi/.config/color_thresholds.yaml"
 
 dict_names = Program.dict_names
-dict_names |= {'preview_size', 'target_color', 'lab_cfg_path', 'lab_cfg', 'detection_log', 'boolean_detection_averager', 'record'}  # noqa: E501
-
-dict_names = Program.dict_names
 dict_names |= {
     "preview_size",
     "target_color",
     "lab_cfg_path",
-    "board_cfg_path",
-    "lab_data",
-    "servo_data",
+    "lab_cfg",
     "detection_log",
     "boolean_detection_averager",
     "record",

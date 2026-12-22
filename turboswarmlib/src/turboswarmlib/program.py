@@ -171,7 +171,13 @@ range_rgb = {
 
 
 class Program:
-    dict_names = {'board_cfg_path', 'board_cfg', 'detection_log', 'dry_run', 'start_time'}
+    dict_names = {
+        'board_cfg_path',
+        'board_cfg',
+        'detection_log',
+        'dry_run',
+        'start_time',
+    }
     UDP_LISTENER_CLASS = UDP_Listener
     board_cfg_path = BOARD_CFG_PATH
 
@@ -181,10 +187,6 @@ class Program:
         self._stop_soon = False
 
         self.chassis = mecanum.MecanumChassis()
-
-        # NOTE(mabay): Initializing these with random values just so that
-        # the project saving process can work without any issues.
-        self.servo_data: dict[str, Any] = {}
         self.load_board_config(self.board_cfg_path)
         self.name = self.__class__.__name__ if name is None else name
 
