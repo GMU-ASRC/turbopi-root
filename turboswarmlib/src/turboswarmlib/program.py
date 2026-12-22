@@ -19,13 +19,14 @@ import socket
 import threading
 import platform
 
-# import yaml_handle
 import rasadapter4
-import HiwonderSDK.mecanum as mecanum
-
+from rasadapter4 import mecanum
+from turbocore.buzzer import buzzfor
+from turbocore import wsrgb
 import turboswarmlib.statistics_tools as st
 import turboswarmlib.project as project
 import turboswarmlib.env_tools as envt
+
 
 # typing
 from typing import Any, Union
@@ -40,13 +41,14 @@ except ImportError:
                   ImportWarning, stacklevel=2)
 
 
-KEY1_PIN = 33  # board numbering
-KEY2_PIN = 16
+# BCM NUMBERING
+#: BCM numbering for GPIO pin 13, board pin 33.
+KEY1_PIN = 13
+#: BCM numbering for GPIO pin 23, board pin 16.
+KEY2_PIN = 23
 KDN = GPIO.LOW
 KUP = GPIO.HIGH
-BUZZER_PIN = 31
-# path = '/home/pi/TurboPi/'
-BOARD_CFG_PATH = '~/.config/board_config.yaml'
+BOARD_CFG_PATH = '/home/pi/.config/board_config.yaml'
 
 UDP_PORT = 27272
 MAGIC = b'pi__F00#VML'
@@ -169,7 +171,7 @@ range_rgb = {
 
 
 class Program:
-    dict_names = {'servo_cfg_path', 'servo_data', 'servo1', 'servo2', 'detection_log', 'dry_run', 'start_time'}
+    dict_names = {'board_cfg_path', 'servo_data', 'servo1', 'servo2', 'detection_log', 'dry_run', 'start_time'}
     UDP_LISTENER_CLASS = UDP_Listener
     board_cfg_path = BOARD_CFG_PATH
 
@@ -180,7 +182,9 @@ class Program:
 
         self.chassis = mecanum.MecanumChassis()
 
-        self.servo_data: dict[str, Any]
+        # NOTE(mabay): Initializing these with random values just so that
+        # the project saving process can work without any issues.
+        self.servo_data: dict[str, Any] = {}
         self.load_board_config(self.board_cfg_path)
         self.name = self.__class__.__name__ if name is None else name
 
@@ -192,8 +196,6 @@ class Program:
             self.detection_log = project.Logger(self.p.root / f"io.tsv")
             self.detection_log.firstcall = self.log_detection_header
 
-        self.board = Board if board is None else board
-
         self.dry_run = args.dry_run
         self.fps = 0.0
         self.fps_averager = st.Average(10)
@@ -204,6 +206,7 @@ class Program:
         self.history = []  # movement history
 
         GPIO.setup(KEY1_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+        self.pin = wsrgb.setup_default_pixels()
 
         self.udp_listener = self.UDP_LISTENER_CLASS(self)
         self.udp_listener.start()
@@ -252,7 +255,7 @@ class Program:
         return d
 
     def startup_beep(self):
-        self.buzzfor(0.05)
+        buzzfor(0.05)
 
     def btn1(self, channel, event):
         if event == KUP:
@@ -305,17 +308,6 @@ class Program:
             self.udp_listener.spin_until_dead()
             raise SystemExit  # exit the python script immediately by raising SystemExit
 
-    @staticmethod
-    def buzzer(value):
-        GPIO.output(BUZZER_PIN, bool(value))
-
-    @classmethod
-    def buzzfor(cls, dton, dtoff=0.0):
-        cls.buzzer(1)
-        time.sleep(dton)
-        cls.buzzer(0)
-        time.sleep(dtoff)
-
     def set_rgb(self, color: Union[str, tuple, list]):
         # Set the RGB light color of the expansion board to match the color you want to track
         # color can be a key in range_rgb OR an RGB tuple
@@ -325,9 +317,7 @@ class Program:
             r, g, b = range_rgb[color]
         else:
             r, g, b = color
-        self.board.RGB.setPixelColor(0, self.board.PixelColor(r, g, b))
-        self.board.RGB.setPixelColor(1, self.board.PixelColor(r, g, b))
-        self.board.RGB.show()
+        wsrgb.set_pixels(self.pin, [(r, g, b)] * 2)
 
     def move(self, v, a, w):
         # linear power [0, 100], direction angle [0, 360] (90 is forwards), yaw angular speed [-2,2]

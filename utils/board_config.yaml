@@ -1,0 +1,7 @@
+servos:
+    horizontal:
+        center_pulse: null
+        index: 0
+    vertical:
+        center_pulse: null
+        index: 1
