@@ -4,13 +4,13 @@
 
 # pyright: reportImplicitOverride=false
 
+import math
+import time
+import socket
 import argparse
 import datetime
-import math
 import operator
 import pathlib as pl
-import socket
-import time
 
 import cv2
 import numpy as np
@@ -103,27 +103,15 @@ class CameraBinaryProgram(Program):
 
         self.show = self.can_show_windows()
         if not self.show:
-            print("Failed to create test window.")
-            print("I'll assuming you're running headless; I won't show image previews.")
+            print("No $DISPLAY found; won't show image previews.")
 
         if post_init:
             self.startup_beep()
 
     @staticmethod
     def can_show_windows():
-        img = np.zeros((100, 100, 3), np.uint8)
-        try:
-            cv2.imshow("headless_test", img)
-            cv2.imshow("headless_test", img)
-            _key = cv2.waitKey(1)
-            cv2.destroyAllWindows()
-        except Exception as err:
-            if "Can't initialize GTK backend" in err.msg:  # type: ignore
-                return False
-            else:
-                raise
-        else:
-            return True
+        import os
+        return bool(os.environ.get('DISPLAY', '').strip())  # empty str if no display
 
     def load_lab_config(self, threshold_cfg_path):
         self.lab_cfg = self.get_yaml_data(threshold_cfg_path)
