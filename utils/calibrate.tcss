@@ -3,7 +3,7 @@ TabPane {
     height: 1fr;
     align: center middle;
 }
-CameraFocus {
+CameraFocus, CameraExposure {
     width: 40%;
     height: auto;
     align-vertical: middle;

@@ -13,12 +13,23 @@ from textual.containers import Container, HorizontalGroup, VerticalGroup, Center
 from textual.validation import Number
 from textual.reactive import reactive
 from textual.widget import Widget
-from textual.widgets import Button, Input, Label, Select, Footer, Header, TabPane, TabbedContent, Static, Rule
+from textual.widgets import (
+    Button,
+    Input,
+    Label,
+    Select,
+    Footer,
+    Header,
+    TabPane,
+    TabbedContent,
+    Static,
+    Rule,
+)
 from textual_image.widget import Image
 
 import yaml
 
-import rasadapter4
+import fake_rasadapter
 
 """
 TODO:
@@ -38,23 +49,32 @@ TODO:
 """
 
 TARGET_FPS = 60
-SERVOS = rasadapter4.servos
+SERVOS = fake_rasadapter.servos
 CONFIG_DIR = "/home/pi/.config" if getpass.getuser() == "pi" else "."
 BOARD_CFG_PATH = f"{CONFIG_DIR}/board_config.yaml"
 THRESHOLD_CFG_PATH = f"{CONFIG_DIR}/color_thresholds.yaml"
 
 
 class ScrollableInput(Input):
-    def __init__(self, value: float = 0.0, range_min: float = 0.0, range_max: float = 1.0,
-        placeholder="num", type="number", id=None, int_cast=False,
-        on_change_callback: Callable[[float], None] | None = None, **kwargs):
+    def __init__(
+        self,
+        value: float = 0.0,
+        range_min: float = 0.0,
+        range_max: float = 1.0,
+        placeholder="num",
+        type="number",
+        id=None,
+        int_cast=False,
+        on_change_callback: Callable[[float], None] | None = None,
+        **kwargs,
+    ):
         super().__init__(
             value=f"{value:.2f}" if not int_cast else f"{int(value)}",
             placeholder=placeholder,
             type=type,
             id=id,
             validators=[Number(minimum=range_min, maximum=range_max)],
-            **kwargs
+            **kwargs,
         )
 
         self.range_min = min(range_min, range_max)
@@ -100,8 +120,7 @@ class CameraFocus(Widget):
 
     def compose(self) -> ComposeResult:
         available_cams = cv2ec.enumerate_cameras()
-        cam_options = [(f"[{cam.index}] {cam.name}", cam.index)
-            for cam in available_cams]
+        cam_options = [(f"[{cam.index}] {cam.name}", cam.index) for cam in available_cams]
         cam_indices = [c[1] for c in cam_options]
 
         # NOTE(mabay): this is just a hack for now
@@ -130,16 +149,18 @@ class CameraFocus(Widget):
                     id=self.ADJUSTER_ID,
                 ),
             ),
-            id="container"
+            id="container",
         )
 
     def frame_update(self, frame):
-        """ Apply focus peaking algorithm """
+        """Apply focus peaking algorithm"""
         # Downscale original frame
         fh, fw = frame.shape[:2]
-        small_frame = cv2.resize(frame,
+        small_frame = cv2.resize(
+            frame,
             (int(self.PREVIEW_ASPECT_RATIO * self.PREVIEW_HEIGHT), self.PREVIEW_HEIGHT),
-            interpolation=cv2.INTER_NEAREST)
+            interpolation=cv2.INTER_NEAREST,
+        )
 
         # Grayscale
         gray = cv2.cvtColor(small_frame, cv2.COLOR_BGR2GRAY)
@@ -161,10 +182,10 @@ class CameraFocus(Widget):
         small_frame[mask, 2] = hb
 
         # Upscale frame back to the original size
-        resized_out = cv2.resize(small_frame, (int(self.PREVIEW_ASPECT_RATIO * fh), fh),
-            interpolation=cv2.INTER_NEAREST)
-        self.frame_img.image = PILImage.fromarray(
-            cv2.cvtColor(resized_out, cv2.COLOR_BGR2RGB))
+        resized_out = cv2.resize(
+            small_frame, (int(self.PREVIEW_ASPECT_RATIO * fh), fh), interpolation=cv2.INTER_NEAREST
+        )
+        self.frame_img.image = PILImage.fromarray(cv2.cvtColor(resized_out, cv2.COLOR_BGR2RGB))
 
     @on(Select.Changed)
     def select_changed(self, event: Select.Changed) -> None:
@@ -189,6 +210,68 @@ class CameraFocus(Widget):
             return
         self.query_one(f"#{self.ADJUSTER_ID}").value = f"{new_threshold:.2f}"
         self.config["threshold"] = new_threshold
+
+
+class CameraExposure(Widget):
+    SRC_SELECT_ID = "src-select"
+    ADJUSTER_ID = "adjuster"
+    SERVO1_ID = "servo1"
+    SERVO2_ID = "servo2"
+
+    exposure = reactive(150)
+    HIGHLIGHT_COLOR = (0, 255, 0)
+    ADJ_MOUSE_DELTA = 0.01
+
+    PREVIEW_HEIGHT = 200
+    PREVIEW_ASPECT_RATIO = 4 / 3
+
+    def __init__(self, change_exposure: Callable[[int], None], **kwargs):
+        super().__init__(**kwargs)
+        self.change_exposure = change_exposure
+        self.frame_img = Image(id="main-frame")
+        self.config = {
+            "camIndex": 0,
+            "threshold": 0.15,
+        }
+
+    def compose(self) -> ComposeResult:
+        self.exposure = 150
+        yield VerticalGroup(
+            self.frame_img,
+            ScrollableInput(
+                value=self.exposure,
+                id=self.ADJUSTER_ID,
+                range_min=10,
+                range_max=10000,
+                int_cast=True,
+            ),
+            id="container",
+        )
+
+    def frame_update(self, frame):
+        """Apply focus peaking algorithm"""
+        # Downscale original frame
+        fh, fw = frame.shape[:2]
+        small_frame = cv2.resize(
+            frame,
+            (int(self.PREVIEW_ASPECT_RATIO * self.PREVIEW_HEIGHT), self.PREVIEW_HEIGHT),
+            interpolation=cv2.INTER_NEAREST,
+        )
+        self.frame_img.image = PILImage.fromarray(cv2.cvtColor(small_frame, cv2.COLOR_BGR2RGB))
+
+    @on(Input.Changed)
+    def input_changed(self, event: Input.Changed) -> None:
+        input_val = float(event.input.value)
+        match event.input.id:
+            case self.ADJUSTER_ID:
+                self.exposure = input_val
+
+    def watch_exposure(self, new_exposure) -> None:
+        if not self.is_mounted:
+            return
+        self.query_one(f"#{self.ADJUSTER_ID}").value = f"{new_exposure:.2f}"
+        self.change_exposure(new_exposure)
+
 
 
 Pair = tuple[int, int]
@@ -225,9 +308,14 @@ class MaskConfig(Widget):
 
     def compose(self):
         def make_input(index) -> ScrollableInput:
-            return ScrollableInput(value=self.values[index], classes="in_range",
-                range_min=0, range_max=255, int_cast=True,
-                on_change_callback=lambda new_val: self.change_callback(new_val, index))
+            return ScrollableInput(
+                value=self.values[index],
+                classes="in_range",
+                range_min=0,
+                range_max=255,
+                int_cast=True,
+                on_change_callback=lambda new_val: self.change_callback(new_val, index),
+            )
 
         self.scrollable_inputs = [make_input(i) for i in range(6)]
         yield VerticalGroup(
@@ -235,19 +323,19 @@ class MaskConfig(Widget):
                 Static("L"),
                 self.scrollable_inputs[0],
                 self.scrollable_inputs[1],
-                classes="range_group"
+                classes="range_group",
             ),
             HorizontalGroup(
                 Label("A"),
                 self.scrollable_inputs[2],
                 self.scrollable_inputs[3],
-                classes="range_group"
+                classes="range_group",
             ),
             HorizontalGroup(
                 Label("B"),
                 self.scrollable_inputs[4],
                 self.scrollable_inputs[5],
-                classes="range_group"
+                classes="range_group",
             ),
         )
 
@@ -286,65 +374,75 @@ class CameraMask(Widget):
         ]
 
     def compose(self):
+        self.import_configs()
         self.mask_config = MaskConfig([(0, 255), (0, 127), (0, 255)])
         self.mask_options = [(m, i) for (i, m) in enumerate(self.lab_data.keys())]
         self.mask_select = Select(
-            self.mask_options, value=self.mask_options[0][1], allow_blank=False)
+            self.mask_options, value=self.mask_options[0][1], allow_blank=False
+        )
 
         def move_servo(deg: int, idx: int):
             self.servos[idx].i2c_servo.set_deg(deg)
 
-        self.import_configs()
         yield Container(
-            HorizontalGroup(
-                self.orig_img,
-                self.masked_img,
-                id="img-hgroup"
-            ),
+            HorizontalGroup(self.orig_img, self.masked_img, id="img-hgroup"),
             Rule(),
             HorizontalGroup(
                 VerticalGroup(
                     HorizontalGroup(
-                        Label(f"{self.servos[0].name} ({self.servos[0].index})", classes="servo-label"),
+                        Label(
+                            f"{self.servos[0].name} ({self.servos[0].index})", classes="servo-label"
+                        ),
                         ScrollableInput(
                             value=self.servos[0].center_deg,
-                            range_min=0, range_max=180,
-                            int_cast=True, classes="servo-input",
-                            on_change_callback=lambda deg: move_servo(deg, 0)
-                        )
+                            range_min=0,
+                            range_max=180,
+                            int_cast=True,
+                            classes="servo-input",
+                            on_change_callback=lambda deg: move_servo(deg, 0),
+                        ),
                     ),
                     HorizontalGroup(
-                        Label(f"{self.servos[1].name} ({self.servos[1].index})", classes="servo-label"),
+                        Label(
+                            f"{self.servos[1].name} ({self.servos[1].index})", classes="servo-label"
+                        ),
                         ScrollableInput(
                             value=self.servos[1].center_deg,
-                            range_min=0, range_max=180,
-                            int_cast=True, classes="servo-input",
-                            on_change_callback=lambda deg: move_servo(deg, 1)
-                        )
+                            range_min=0,
+                            range_max=180,
+                            int_cast=True,
+                            classes="servo-input",
+                            on_change_callback=lambda deg: move_servo(deg, 1),
+                        ),
                     ),
                     Center(Button("Save", id="servo-save", classes="save-btn")),
-                    id="servo-section"
+                    id="servo-section",
                 ),
                 VerticalGroup(
                     self.mask_select,
                     self.mask_config,
                     Center(Button("Save", id="mask-save", classes="save-btn")),
-                    id="mask_settings"
+                    id="mask_settings",
                 ),
-                id="nonimg-group"
+                id="nonimg-group",
             ),
-            id="container"
+            id="container",
         )
 
     def import_configs(self):
         board_config, threshold_config = {}, {}
 
         import pathlib as pl
-        default_board_cfg = pl.Path(__file__).parent.resolve() / "board_config.default.yaml"
-        default_threshold_cfg = pl.Path(__file__).parent.resolve() / "color_thresholds.default.yaml"
+
+        # default_board_cfg = pl.Path(__file__).parent.resolve() / "board_config.default.yaml"
+        # default_threshold_cfg = pl.Path(__file__).parent.resolve() / "color_thresholds.default.yaml"
+        default_board_cfg = pl.Path(CONFIG_DIR) / "board_config.default.yaml"
+        default_threshold_cfg = pl.Path(CONFIG_DIR) / "color_thresholds.default.yaml"
 
         board_cfg_path = BOARD_CFG_PATH if os.path.exists(BOARD_CFG_PATH) else default_board_cfg
-        threshold_cfg_path = THRESHOLD_CFG_PATH if os.path.exists(THRESHOLD_CFG_PATH) else default_threshold_cfg
+        threshold_cfg_path = (
+            THRESHOLD_CFG_PATH if os.path.exists(THRESHOLD_CFG_PATH) else default_threshold_cfg
+        )
         with open(board_cfg_path, "r") as f:
             board_config = yaml.load(f, Loader=yaml.Loader)
 
@@ -370,23 +468,27 @@ class CameraMask(Widget):
 
     def export_servo_config(self, first=False):
         with open(BOARD_CFG_PATH, "w") as f:
-            yaml.dump({
-                "servos": {
-                    s.name: {
-                        "index": s.index,
-                        "center_pulse": s.center_pulse,
+            yaml.dump(
+                {
+                    "servos": {
+                        s.name: {
+                            "index": s.index,
+                            "center_pulse": s.center_pulse,
+                        }
+                        for s in self.servos
                     }
-                    for s in self.servos
-                }
-            }, f, indent=4)
+                },
+                f,
+                indent=4,
+            )
 
-        self.notify(f"Servo config {"created" if first else "saved"}", title="Config")
+        self.notify(f"Servo config {'created' if first else 'saved'}", title="Config")
 
     def export_color_config(self, first=False):
         with open(THRESHOLD_CFG_PATH, "w") as f:
             yaml.dump(self.lab_data, f, indent=4)
 
-        self.notify(f"Threshold config {"created" if first else "saved"}", title="Config")
+        self.notify(f"Threshold config {'created' if first else 'saved'}", title="Config")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "mask-save":
@@ -411,10 +513,10 @@ class CameraMask(Widget):
 
         # run "black-white" detection
         detection_image = cv2.inRange(resized_clean, tuple(min_thres), tuple(max_thres))
-        self.orig_img.image = PILImage.fromarray(
-            cv2.cvtColor(resized_frame, cv2.COLOR_BGR2RGB))
+        self.orig_img.image = PILImage.fromarray(cv2.cvtColor(resized_frame, cv2.COLOR_BGR2RGB))
         self.masked_img.image = PILImage.fromarray(
-            cv2.cvtColor(detection_image, cv2.COLOR_GRAY2BGR))
+            cv2.cvtColor(detection_image, cv2.COLOR_GRAY2BGR)
+        )
 
 
 class Calibration(App):
@@ -451,10 +553,16 @@ class Calibration(App):
                 self.camera_mask.frame_update(frame)
             case "focus-tab":
                 self.camera_focus.frame_update(frame)
+            case "exposure-tab":
+                self.camera_exposure.frame_update(frame)
 
     def update_camera(self, cam_index: int) -> None:
         self.cam.release()
         self.cam = cv2.VideoCapture(cam_index)
+
+    def change_exposure(self, exposure: int) -> None:
+        self.cam.set(cv2.CAP_PROP_AUTO_EXPOSURE, 1)
+        self.cam.set(cv2.CAP_PROP_EXPOSURE, exposure)
 
     def compose(self) -> ComposeResult:
         # NOTE(mabay): Ensure that the save dir exists because importing and
@@ -464,6 +572,7 @@ class Calibration(App):
         self.cam = cv2.VideoCapture(0)
         self.camera_focus = CameraFocus(self.update_camera)
         self.camera_mask = CameraMask(self.update_camera)
+        self.camera_exposure = CameraExposure(self.change_exposure)
 
         yield Header()
         self.tc = TabbedContent(id="tabs-container")
@@ -472,6 +581,8 @@ class Calibration(App):
                 yield self.camera_mask
             with TabPane("Focus", id="focus-tab"):
                 yield self.camera_focus
+            with TabPane("Exposure", id="exposure-tab"):
+                yield self.camera_exposure
 
         yield Footer()
 
