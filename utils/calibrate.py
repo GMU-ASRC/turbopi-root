@@ -308,6 +308,11 @@ class MaskConfig(Widget):
                 maxs.append(int(v))
         return [mins, maxs]
 
+    def set_values(self, pairs: list[Pair]) -> None:
+        self.values = [el for p in pairs for el in p]
+        for inp, v in zip(self.scrollable_inputs, self.values):
+            inp.value = str(int(v))
+
     def compose(self):
         def make_input(index) -> ScrollableInput:
             return ScrollableInput(
@@ -377,10 +382,13 @@ class CameraMask(Widget):
 
     def compose(self):
         self.import_configs()
-        self.mask_config = MaskConfig([(0, 255), (0, 127), (0, 255)])
+        self.target_color = next(iter(self.lab_data))
+        self.mask_config = MaskConfig(self.pairs_for(self.target_color))
+        self.target_color = "green"
         self.mask_options = [(m, i) for (i, m) in enumerate(self.lab_data.keys())]
         self.mask_select = Select(
-            self.mask_options, value=self.mask_options[0][1], allow_blank=False
+            self.mask_options, value=self.mask_options[0][1], allow_blank=False,
+            id="mask-select"
         )
 
         def move_servo(deg: int, idx: int):
@@ -498,11 +506,19 @@ class CameraMask(Widget):
         elif event.button.id == "servo-save":
             self.export_servo_config()
 
+    def pairs_for(self, color: str) -> list[Pair]:
+        c = self.lab_data[color]
+        return list(zip(c["min"], c["max"]))
+
+    @on(Select.Changed)
+    def color_changed(self, event: Select.Changed) -> None:
+        self.target_color = self.mask_options[event.value][0]
+        self.mask_config.set_values(self.pairs_for(self.target_color))
+
     def frame_update(self, frame):
         # Update lab_data
-        target_color = self.mask_options[self.mask_select.value][0]
         min_thres, max_thres = self.mask_config.values_in_minmax_triples()
-        self.lab_data[target_color] = {"min": min_thres, "max": max_thres}
+        self.lab_data[self.target_color] = {"min": min_thres, "max": max_thres}
 
         fh, _ = frame.shape[:2]
         preview_size = (int(self.PREVIEW_ASPECT_RATIO * fh), fh)
