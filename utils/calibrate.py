@@ -65,6 +65,7 @@ class ScrollableInput(Input):
         type="number",
         id=None,
         int_cast=False,
+        delta: float | None = None,
         on_change_callback: Callable[[float], None] | None = None,
         **kwargs,
     ):
@@ -79,7 +80,7 @@ class ScrollableInput(Input):
 
         self.range_min = min(range_min, range_max)
         self.range_max = max(range_min, range_max)
-        self.delta = 0.01 * (self.range_max - self.range_min)
+        self.delta = delta if delta else 0.01 * (self.range_max - self.range_min)
         self.on_change_callback = on_change_callback
         self.int_cast = int_cast
 
@@ -241,6 +242,7 @@ class CameraExposure(Widget):
             ScrollableInput(
                 value=self.exposure,
                 id=self.ADJUSTER_ID,
+                delta=5,
                 range_min=10,
                 range_max=10000,
                 int_cast=True,
