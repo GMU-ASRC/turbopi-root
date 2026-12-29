@@ -271,6 +271,12 @@ class CameraBinaryProgram(Program):
         self.camera = cv2.VideoCapture(200)
         # NOTE(mabay): I have commented this out because I don't really know what it is for.
         # self.camera.camera_open(correction=True)  # Enable distortion correction, not enabled by default
+
+        # NOTE(mabay): '1' represents MANUAL mode whereas '3' represents AUTO mode
+        # The camera should be set to MANUAL mode before changing the exposure value
+        self.camera.set(cv2.CAP_PROP_AUTO_EXPOSURE, 1)
+        self.camera.set(cv2.CAP_PROP_EXPOSURE, 25)
+
         if self.record:
             self.p.ensure_file_parents(self.record)
             self.writer = cv2.VideoWriter(
