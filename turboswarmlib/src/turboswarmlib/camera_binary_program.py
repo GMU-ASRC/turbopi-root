@@ -19,6 +19,8 @@ import turboswarmlib.program  # modifies PATH
 import turboswarmlib.statistics_tools as st
 from turboswarmlib.program import Program, UDP_Listener, main, range_rgb
 
+from turbocore import trinkey
+
 # typing
 from typing import Any
 
@@ -100,6 +102,7 @@ class CameraBinaryProgram(Program):
 
         self.annotated_image = None
         self.masks = {}
+        self.led_trinkey = trinkey.get_default_trinkey()
 
         self.show = self.can_show_windows()
         if not self.show:
@@ -276,6 +279,9 @@ class CameraBinaryProgram(Program):
         # The camera should be set to MANUAL mode before changing the exposure value
         self.camera.set(cv2.CAP_PROP_AUTO_EXPOSURE, 1)
         self.camera.set(cv2.CAP_PROP_EXPOSURE, 25)
+
+        # TODO(mabay): Remove this hard-coded value
+        trinkey.set_led(self.led_trinkey, 0, 255, 0, brightness=0.5)
 
         if self.record:
             self.p.ensure_file_parents(self.record)
